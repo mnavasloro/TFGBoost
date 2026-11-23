@@ -10,7 +10,7 @@ Plataforma de apoyo formativo para la revisión de borradores de Trabajo de Fin 
 - Informe interactivo: madurez 0-100 con semáforo, resumen por categoría, checklist ordenada por prioridad y **borrador con comentarios al margen** filtrables por categoría.
 - Para cada aviso: «Lo he corregido» o «No aplica» con justificación (el tutor lo ve).
 - Evolución respecto a la versión anterior (avisos resueltos, persistentes y nuevos) y comprobación de si se aplicó el feedback del tutor.
-- **Triaje**: el borrador solo puede enviarse al tutor cuando supera la madurez mínima y no quedan puntos imprescindibles sin resolver o justificar.
+- **Triaje**: el borrador solo puede enviarse al tutor cuando su madurez total alcanza el mínimo (50/100 por defecto). Los puntos imprescindibles se señalan y el tutor los ve, pero no bloquean el envío.
 
 **Tutor**
 - Panel agrupado por estudiante, con los borradores enviados primero y los pendientes de revisión destacados.

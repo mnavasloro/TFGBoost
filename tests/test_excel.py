@@ -41,3 +41,11 @@ def test_summary_and_filename():
     summary = {row[0]: row[1] for row in book["Resumen"].iter_rows(values_only=True)}
     assert summary["Madurez (0-100)"] == report["maturity_score"] and summary["Identificador del modelo"] == "fake:model"
     assert download_name(report) == "TFGBoost_Ana_Pérez_tfg_2026-11-12.xlsx"
+
+
+def test_aspects_show_their_letter():
+    _, book = _workbook()
+    categories = list(book["Categorías"].iter_rows(values_only=True))
+    assert categories[0][:2] == ("Letra", "Categoría") and ("E", "Estructura y normativa") in [row[:2] for row in categories[1:]]
+    results = {row[0]: row[1] for row in book["Resultados"].iter_rows(min_row=2, values_only=True)}
+    assert results["E1"] == "E · Estructura y normativa" and results["N1"] == "N · Contenido y claridad"

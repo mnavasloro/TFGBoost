@@ -53,10 +53,7 @@ def test_full_student_and_tutor_flow():
     assert other.get(f"/api/reports/{report_id}/text").status_code == 403
     assert "El sistema propuesto" in student.get(f"/api/reports/{report_id}/text").text
 
-    # Triaje: no se puede enviar con puntos imprescindibles sin resolver.
-    blocked = student.post(f"/api/reports/{report_id}/submit")
-    assert blocked.status_code == 409
-    assert blocked.json()["detail"]["reasons"]
+    # Respuestas del estudiante a los avisos (se registran, pero no condicionan el envío).
     assert student.post(f"/api/reports/{report_id}/responses", json={"item_id": "E5", "status": "no_aplica", "note": "corto"}).status_code == 422
     assert student.post(f"/api/reports/{report_id}/responses", json={"item_id": "E5", "status": "no_aplica", "note": "El TODO es parte de una cita textual de un log."}).status_code == 200
     assert tutor.post(f"/api/reports/{report_id}/responses", json={"item_id": "E5", "status": "corregido"}).status_code == 403
@@ -64,6 +61,11 @@ def test_full_student_and_tutor_flow():
     # El panel del tutor solo muestra borradores enviados por defecto.
     assert "alumna" not in tutor.get("/tutor").text
     assert "alumna" in tutor.get("/tutor?all=true").text
+
+    # Triaje: solo cuenta la madurez total (≥ 50); un imprescindible abierto no bloquea.
+    assert report["maturity_score"] >= 50
+    assert student.post(f"/api/reports/{report_id}/submit").status_code == 200
+    assert "alumna" in tutor.get("/tutor").text
     assert tutor.get(f"/api/reports/{report_id}").json()["responses"]["E5"]["status"] == "no_aplica"
 
     # Traza: solo tutores; contiene subida, reglas, salida y cierre.
@@ -108,4 +110,37 @@ def test_pages_render():
     page = student.get("/")
     assert page.status_code == 200 and "model-select" in page.text
     assert 'name="routing" value="cheap"' in page.text and 'name="routing" value="fast"' in page.text
-    assert _client("tutor2@upm.es", "tutor").get("/tutor").status_code == 200
+    tutor_page = _client("tutor2@upm.es", "tutor").get("/tutor")
+    assert tutor_page.status_code == 200 and "Códigos de los puntos" in tutor_page.text and "<strong>N</strong> Contenido y claridad" in tutor_page.text
+
+
+def test_submission_threshold_is_50_inclusive():
+    from app.config import settings
+    from app.main import submission_blockers
+    assert settings.submit_threshold == 50
+    ready = {"status": "done", "blocking_items": [], "items": []}
+    assert submission_blockers({**ready, "maturity_score": 50}, {}) == []  # 50 aprueba
+    assert submission_blockers({**ready, "maturity_score": 49}, {})  # 49 no
+    # Es el total lo que cuenta: categorías flojas o imprescindibles abiertos no bloquean.
+    weak = {**ready, "maturity_score": 52, "blocking_items": ["E1", "N1", "R3"],
+            "categories": {"contenido": {"label": "Contenido y claridad", "score": 0, "open": 3, "evaluated": 3}}}
+    assert submission_blockers(weak, {}) == []
+
+
+def test_history_flags_versions_where_the_model_failed():
+    from app.llm import LLMError
+    from app.main import database
+    from app.services.pipeline import analyse_document
+    from tests.conftest import FakeProvider
+
+    class Down(FakeProvider):
+        def complete_json(self, *args):
+            raise LLMError("Ollama no responde.")
+
+    student = _client("caida@alumnos.upm.es", "student")
+    report_id = student.post("/api/documents", files={"document": ("tfg.docx", _docx(SAMPLE_TFG))}, data={"model": "none"}).json()["document_id"]
+    _wait(student, report_id)
+    database.complete_report(report_id, analyse_document(SAMPLE_TFG, "tfg.docx", report_id, Down()))
+    assert "IA no disponible" in student.get("/").text
+    data = student.get(f"/api/reports/{report_id}").json()
+    assert data["llm_status"] == "failed" and data["llm_error_causes"][0]["message"] == "Ollama no responde."

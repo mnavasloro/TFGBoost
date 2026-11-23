@@ -5,7 +5,7 @@
 <body data-role="student" data-threshold="{{ settings.submit_threshold }}">
   <header><a class="brand" href="/">TFG<span>Boost</span></a><nav><span class="user-name">{{ user.display_name }}</span><form action="/logout" method="post"><button class="link-button">Salir</button></form></nav></header>
   <main>
-    <section class="hero"><p class="eyebrow">Apoyo formativo para TFG</p><h1>Mejora tu borrador,<br>sin que nadie lo escriba por ti.</h1><p>Recibe una revisión de estructura, redacción, coherencia, citas y figuras basada en una checklist elaborada con tutores de la UPM. TFGBoost señala qué revisar y por qué; las correcciones las haces tú.</p></section>
+    <section class="hero"><p class="eyebrow">Apoyo formativo para TFG</p><h1>Mejora tu borrador,<br>sin que nadie lo escriba por ti.</h1><p>Recibe una revisión de estructura, redacción, coherencia, citas y figuras basada en la experiencia de tutores de la UPM. TFGBoost señala qué revisar y por qué; las correcciones las haces tú.</p></section>
 
     <section class="card upload-card">
       <h2>Analizar borrador</h2>
@@ -25,7 +25,7 @@
           <label class="radio"><input type="radio" name="routing" value="fast" {% if settings.openrouter_routing == 'fast' %}checked{% endif %}> <span><strong>Rápido</strong><small>El proveedor más veloz, sin pasar del precio publicado (puede costar hasta el doble).</small></span></label>
         </fieldset>
         <div id="remote-consent" class="consent" hidden>
-          <p><strong>Modelo externo.</strong> El texto de tu borrador se enviará a <strong id="remote-provider">un proveedor externo</strong> para su análisis y saldrá de la infraestructura de la universidad. Puede generar coste según los tokens usados. Límite: {{ settings.remote_daily_limit }} análisis al día.</p>
+          <p><strong>Modelo externo.</strong> El texto de tu borrador se enviará a <strong id="remote-provider">un proveedor externo</strong> para su análisis y saldrá de la infraestructura de la universidad. Puede generar coste según los tokens usados. {% if settings.remote_daily_limit %}Límite: {{ settings.remote_daily_limit }} análisis al día.{% endif %}</p>
           <label class="checkbox"><input type="checkbox" name="consent_external" value="true"> Acepto enviar el texto de este borrador al proveedor externo.</label>
         </div>
         <button type="submit">Generar diagnóstico</button>
@@ -41,7 +41,7 @@
           <td>V{{ reports|length - loop.index + 1 }}</td>
           <td>{{ report.filename }}<br><small class="muted">{{ (report.model or 'none').replace('anthropic:', '').replace('ollama:', '') }}</small></td>
           <td><time datetime="{{ report.created_at }}">{{ report.created_at[:16].replace('T', ' ') }}</time></td>
-          <td class="score-cell">{% if report.status == 'processing' %}<span class="muted progress-text">Analizando…</span>{% elif report.status == 'error' %}<span class="badge no_cumple" title="{{ report.error }}">Error</span>{% else %}<span class="light {{ report.traffic_light or '' }}"></span><strong>{{ report.maturity_score }}/100</strong>{% endif %}</td>
+          <td class="score-cell">{% if report.status == 'processing' %}<span class="muted progress-text">Analizando…</span>{% elif report.status == 'error' %}<span class="badge no_cumple">Error</span><br><small class="error-text">{{ report.error }}</small>{% else %}<span class="light {{ report.traffic_light or '' }}"></span><strong>{{ report.maturity_score }}/100</strong>{% if report.llm_status == 'failed' %} <span class="badge no_cumple" title="El modelo de IA no respondió: madurez calculada solo con reglas">IA no disponible</span>{% elif report.llm_status == 'partial' %} <span class="badge warning" title="Algunos bloques de la revisión con IA fallaron">IA incompleta</span>{% endif %}{% endif %}</td>
           <td>{% if report.tutor_review %}<details class="review-summary"><summary>Ver comentario</summary><p>{{ report.tutor_review.comments }}</p>{% if report.tutor_review.stored_filename %}<a class="file-link" href="/api/reports/{{ report.id }}/reviews/latest/document" target="_blank">Archivo anotado</a>{% endif %}</details>{% elif report.submitted_at %}<span class="badge info">Enviado</span>{% else %}<span class="muted">No enviado</span>{% endif %}</td>
           <td class="actions"><button class="small" data-report-id="{{ report.id }}" {% if report.status != 'done' %}disabled{% endif %}>Ver informe</button><a class="file-link" href="/api/reports/{{ report.id }}/document" target="_blank">Archivo</a><button class="link-button danger" data-delete-id="{{ report.id }}">Borrar</button></td>
         </tr>{% else %}

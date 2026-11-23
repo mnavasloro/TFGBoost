@@ -62,8 +62,15 @@ def _table(sheet, headers: list[str], rows: list[list], widths: list[int], statu
         sheet.auto_filter.ref = sheet.dimensions
 
 
+def _category_names() -> dict[str, tuple[str, str]]:
+    """clave -> (letra, «E · Estructura y normativa»), desde la checklist vigente."""
+    from app.checklist import get_checklist
+    return {key: (c.get("letter", ""), f"{c['letter']} · {c['label']}" if c.get("letter") else c["label"]) for key, c in get_checklist().categories.items()}
+
+
 def build_workbook(report: dict, responses: dict[str, dict] | None = None) -> bytes:
     responses = responses or {}
+    names = _category_names()
     workbook = Workbook()
 
     # --- Resumen ---
@@ -91,6 +98,7 @@ def build_workbook(report: dict, responses: dict[str, dict] | None = None) -> by
         ("  · leídos de caché", usage.get("cache_read_tokens", 0)),
         ("Tokens de salida", usage.get("output_tokens", 0)),
         ("Coste estimado (US$)", usage.get("cost_usd", 0)),
+        ("Hallazgos de IA descartados (su cita no está en el borrador)", report.get("discarded_ai_comments", 0)),
         ("Errores del modelo", "\n".join(report.get("llm_errors") or []) or "Ninguno"),
     ]
     if evolution:
@@ -122,7 +130,7 @@ def build_workbook(report: dict, responses: dict[str, dict] | None = None) -> by
         decided = (item.get("provenance") or {}).get("decided_by") or []
         response = responses.get(item["id"]) or {}
         result_rows.append([
-            item["id"], item.get("category"), item.get("title"), "Sí" if item.get("must_fix") else "No", item.get("severity"),
+            item["id"], names.get(item.get("category"), ("", item.get("category")))[1], item.get("title"), "Sí" if item.get("must_fix") else "No", item.get("severity"),
             STATUS.get(item["status"], item["status"]),
             " + ".join(_source_label(d) for d in decided) or "—",
             STATUS.get(rule["status"]) if rule else "No aplica",
@@ -166,8 +174,9 @@ def build_workbook(report: dict, responses: dict[str, dict] | None = None) -> by
 
     # --- Categorías ---
     categories = workbook.create_sheet("Categorías")
-    _table(categories, ["Categoría", "Puntuación (0-100)", "Puntos evaluados", "Avisos abiertos"],
-           [[c.get("label"), c.get("score"), c.get("evaluated"), c.get("open")] for c in (report.get("categories") or {}).values()], [32, 18, 16, 15])
+    _table(categories, ["Letra", "Categoría", "Puntuación (0-100)", "Puntos evaluados", "Avisos abiertos"],
+           [[names.get(key, ("", ""))[0], c.get("label"), c.get("score"), c.get("evaluated"), c.get("open")] for key, c in (report.get("categories") or {}).items()],
+           [7, 32, 18, 16, 15])
 
     buffer = BytesIO()
     workbook.save(buffer)

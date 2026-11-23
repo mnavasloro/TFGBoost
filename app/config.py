@@ -52,7 +52,7 @@ class Settings:
     # Identificadores de OpenRouter; "@<tokens>" fija el contexto (si no, se lee del catálogo).
     openrouter_models: tuple[str, ...] = field(default_factory=lambda: _list("TFGBOOST_OPENROUTER_MODELS", "qwen/qwen3.5-35b-a3b,qwen/qwen3.5-122b-a10b,openai/gpt-oss-120b,google/gemma-3-27b-it"))
     # Incluye los tokens de razonamiento de los modelos que «piensan» (Qwen 3.5, gpt-oss…).
-    openrouter_max_output_tokens: int = int(os.getenv("TFGBOOST_OPENROUTER_MAX_OUTPUT_TOKENS", "16000"))
+    openrouter_max_output_tokens: int = int(os.getenv("TFGBOOST_OPENROUTER_MAX_OUTPUT_TOKENS", "32768"))
     # Razonamiento: "auto" (desactivado; effort=low si el modelo lo exige), "off", "low", "medium" o "high".
     # Solo se envía a modelos que admiten el parámetro. Más esfuerzo = más tokens y coste.
     openrouter_reasoning: str = os.getenv("TFGBOOST_OPENROUTER_REASONING", "auto").strip().lower()

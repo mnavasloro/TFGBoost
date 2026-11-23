@@ -353,13 +353,10 @@ def submission_blockers(report: dict, responses: dict[str, dict]) -> list[str]:
     reasons = []
     if report.get("status") != "done":
         return ["El análisis todavía no ha terminado."]
+    # Solo cuenta la madurez total: ni las categorías ni los puntos imprescindibles
+    # bloquean el envío (siguen mostrándose para que el alumno y el tutor los vean).
     if report.get("maturity_score", 0) < settings.submit_threshold:
         reasons.append(f"La madurez ({report.get('maturity_score', 0)}/100) no alcanza el mínimo de {settings.submit_threshold} acordado para enviar al tutor.")
-    titles = {item["id"]: item["title"] for item in report.get("items", [])}
-    for item_id in report.get("blocking_items", []):
-        response = responses.get(item_id)
-        if not (response and response["status"] == "no_aplica" and response["note"]):
-            reasons.append(f"Punto imprescindible sin resolver: [{item_id}] {titles.get(item_id, '')}. Corrígelo y sube una nueva versión, o justifica por qué no aplica.")
     return reasons
 
 

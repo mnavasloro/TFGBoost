@@ -70,6 +70,9 @@
         <td>{% for c in it.shown_comments %}<div class="prov"><span class="src {{ c.source }}">{{ 'Regla' if c.source == 'regla' else 'IA' }}</span>{% if c.model %} <code>{{ c.model }}</code>{% endif %}{% if c.verified == false %} <span class="warn-text">cita no localizada</span>{% endif %}<br>{% if c.quote %}<em>«{{ c.quote }}»</em><br>{% endif %}{{ c.feedback }}</div>{% else %}<span class="muted">—</span>{% endfor %}</td>
       </tr>{% endfor %}
       </tbody></table></div>
+    {% elif e.event == 'ai_comments_discarded' %}
+      <p class="warn-text">{{ e.count }} hallazgo{{ '' if e.count == 1 else 's' }} de la IA descartado{{ '' if e.count == 1 else 's' }}: su cita no aparece en el borrador. No se mostraron al usuario ni contaron como error.</p>
+      <details><summary>Ver los descartados</summary><ul>{% for c in e.comments %}<li><strong>{{ c.item }}</strong> «{{ c.quote }}» — {{ c.feedback }}</li>{% endfor %}</ul></details>
     {% elif e.event == 'done' %}
       <p>Análisis completado en {{ e.seconds }} s · madurez {{ e.maturity_score }}/100.</p>
     {% elif e.event == 'failed' %}

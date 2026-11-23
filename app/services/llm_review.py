@@ -22,7 +22,7 @@ SYSTEM_PROMPT = """Eres un revisor formativo de memorias de Trabajo de Fin de Gr
 Reglas obligatorias:
 1. Trabaja solo con el texto del <borrador>. No supongas contenido que no aparece. Si recibes un fragmento, evalúa solo lo que contiene; si un punto no puede comprobarse con ese texto, usa el estado "no_evaluable".
 2. NUNCA reescribas el texto del estudiante ni redactes frases para copiar. Explica qué falla y por qué, y orienta sobre cómo corregirlo con sus propias palabras.
-3. Cada hallazgo debe incluir en "quote" una cita LITERAL y breve (entre 5 y 25 palabras) copiada exactamente del borrador, sin cambiar ni una letra. Sin cita literal no hay hallazgo.
+3. Cada hallazgo debe incluir en "quote" una cita LITERAL y breve (entre 5 y 25 palabras) copiada exactamente del borrador, sin cambiar ni una letra. Sin cita literal no hay hallazgo: si no puedes copiar el texto exacto, no incluyas el hallazgo. Los hallazgos cuya cita no aparece en el borrador se descartan automáticamente.
 4. Estados: "cumple" (sin problemas relevantes), "por_revisar" (problemas puntuales o dudosos), "no_cumple" (problema claro o extendido), "no_evaluable".
 5. Sé específico y conciso: como máximo 5 hallazgos por punto, empezando por los más importantes. "evidence" resume en una o dos frases en qué te basas.
 6. Los indicios de texto generado automáticamente o de copia son sospechas que el estudiante y el tutor deben verificar, nunca acusaciones.
@@ -97,7 +97,7 @@ def run_llm_review(
     provider: LLMProvider,
     progress: Callable[[int, int, str], None] | None = None,
     trace=None,
-) -> tuple[dict[str, ItemResult], LLMUsage, list[str]]:
+) -> tuple[dict[str, ItemResult], LLMUsage, list[str], int]:
     trace = trace or NullTrace()
     started = perf_counter()
     tasks = plan_tasks(text, sections, checklist, provider)
@@ -193,7 +193,7 @@ def run_llm_review(
     # `usage.seconds` suma la duración de cada llamada; `wall_seconds` es lo que esperó el usuario.
     trace.event("llm_timing", wall_seconds=round(elapsed, 1), sum_of_calls_seconds=round(usage.seconds, 1), parallel_requests=workers)
     logger.info("[IA] Revisión terminada en %.0f s (suma de llamadas %.0f s): %d llamadas, %d tokens de entrada, %d de salida.", elapsed, usage.seconds, usage.calls, usage.input_tokens + usage.cache_read_tokens + usage.cache_write_tokens, usage.output_tokens)
-    return {item_id: _merge(item_id, entries, provider.id) for item_id, entries in partial.items()}, usage, errors
+    return {item_id: _merge(item_id, entries, provider.id) for item_id, entries in partial.items()}, usage, errors, len(tasks)
 
 
 _KEY_ALIASES = {

@@ -57,3 +57,27 @@ def test_rules_only_analysis_says_ai_was_not_used(tmp_path):
     c1 = next(i for i in report["items"] if i["id"] == "C1")
     assert c1["provenance"]["sources"][0]["label"] == "IA (no utilizada)"
     assert not any(e["event"].startswith("llm_") for e in events)
+
+
+def test_total_model_failure_is_reported_as_failed():
+    from tests.conftest import SAMPLE_TFG
+    from app.llm import LLMError
+
+    class Down(FakeProvider):
+        def complete_json(self, *args):
+            self.calls.append(args)
+            raise LLMError("El servidor no tiene memoria libre suficiente para cargar Qwen3:8b.")
+
+    report = analyse_document(SAMPLE_TFG, "tfg.docx", "d", Down())
+    assert report["llm_status"] == "failed" and report["llm_calls_ok"] == 0
+    # Dos fallos reales (luego se omite el resto): una sola causa, sin los «omitidos».
+    assert report["llm_error_causes"] == [{"message": "El servidor no tiene memoria libre suficiente para cargar Qwen3:8b.", "count": 2}]
+
+
+def test_partial_and_ok_model_outcomes():
+    from tests.conftest import SAMPLE_TFG
+    partial = analyse_document(SAMPLE_TFG, "tfg.docx", "p", FakeProvider(fail_on_call=2))
+    assert partial["llm_status"] == "partial" and partial["llm_calls_ok"] == partial["llm_calls_total"] - 1
+    ok = analyse_document(SAMPLE_TFG, "tfg.docx", "o", FakeProvider())
+    assert ok["llm_status"] == "ok" and ok["llm_error_causes"] == []
+    assert analyse_document(SAMPLE_TFG, "tfg.docx", "n", None)["llm_status"] is None  # sin IA no hay aviso

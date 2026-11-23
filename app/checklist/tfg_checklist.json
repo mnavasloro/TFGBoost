@@ -34,14 +34,14 @@
     "anexos": {"aliases": ["anexos", "anexo", "apendices", "apendice"], "required": false, "label": "Anexos"}
   },
   "categories": {
-    "lenguaje": {"label": "Ortografía y redacción", "color": "#7c5cff"},
-    "estructura": {"label": "Estructura y normativa", "color": "#2f80ed"},
-    "coherencia": {"label": "Coherencia y argumentación", "color": "#00a3a3"},
-    "contenido": {"label": "Contenido y claridad", "color": "#d97706"},
-    "referencias": {"label": "Citas y fuentes", "color": "#c2410c"},
-    "figuras": {"label": "Figuras, tablas y anexos", "color": "#4d7c0f"},
-    "autoria": {"label": "Autoría e integridad", "color": "#be185d"},
-    "formal": {"label": "Requisitos formales y éticos", "color": "#475569"}
+    "lenguaje": {"label": "Ortografía y redacción", "letter": "L", "color": "#7c5cff"},
+    "estructura": {"label": "Estructura y normativa", "letter": "E", "color": "#2f80ed"},
+    "coherencia": {"label": "Coherencia y argumentación", "letter": "C", "color": "#00a3a3"},
+    "contenido": {"label": "Contenido y claridad", "letter": "N", "color": "#d97706"},
+    "referencias": {"label": "Citas y fuentes", "letter": "R", "color": "#c2410c"},
+    "figuras": {"label": "Figuras, tablas y anexos", "letter": "F", "color": "#4d7c0f"},
+    "autoria": {"label": "Autoría e integridad", "letter": "A", "color": "#be185d"},
+    "formal": {"label": "Requisitos formales y éticos", "letter": "P", "color": "#475569"}
   },
   "groups": [
     {"id": "lenguaje", "title": "Ortografía, gramática y estilo", "categories": ["lenguaje"], "sections": ["resumen", "introduccion", "objetivos", "estado_arte", "marco_tecnologico", "requisitos", "metodologia", "desarrollo", "resultados", "impacto", "conclusiones", "trabajo_futuro", "documento"]},
@@ -85,9 +85,9 @@
     },
     {
       "id": "L5", "category": "lenguaje", "title": "Registro poco académico (coloquialismos, primera persona inadecuada)",
-      "method": "rule+llm", "severity": "importante", "must_fix": true,
-      "question": "Señala coloquialismos, expresiones informales, valoraciones subjetivas sin respaldo y usos de la primera persona del singular inadecuados para una memoria técnica. Cita el fragmento.",
-      "guidance": "Una memoria técnica usa un registro impersonal o la primera persona del plural de forma consistente. Sustituye las valoraciones (\"muy bueno\", \"genial\") por datos o argumentos.",
+      "method": "rule+llm", "severity": "menor", "must_fix": false,
+      "question": "Señala SOLO expresiones claramente inadecuadas para una memoria académica: coloquialismos, jerga o expresiones vulgares (\"guay\", \"un montón\", \"a tope\", \"en plan\") y un uso informal y reiterado de la primera persona del singular (\"yo creo que\", \"me parece\"). No señales palabras neutras, la primera persona del plural ni usos puntuales y correctos de la primera persona. Si no hay nada claramente inadecuado, el estado es \"cumple\". Cita el fragmento.",
+      "guidance": "Evita coloquialismos y jerga (\"guay\", \"un montón\", \"en plan\") y valoraciones sin respaldo (\"genial\", \"muy bueno\"): sustitúyelos por términos precisos, datos o argumentos. Una memoria técnica usa un registro impersonal o la primera persona del plural de forma consistente.",
       "survey": {"label": "Registro poco académico (coloquialismos, primera persona inadecuada)", "mean_frequency": 3.69, "pct_frequent": 56, "time_votes": 7, "priority": 0.602},
       "sources": ["encuesta P8a", "encuesta P9", "encuesta P11"]
     },

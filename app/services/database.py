@@ -11,6 +11,28 @@ from app.auth.contracts import User
 SUMMARY_COLUMNS = "id, student_name, filename, created_at, maturity_score, student_id, status, progress, model, submitted_at, error, payload"
 
 
+def _backfill_llm_outcome(payload: dict) -> dict:
+    """Informes anteriores al aviso de fallos: deduce si el modelo falló del todo o en parte."""
+    if "llm_status" in payload or not payload.get("model") or payload.get("model") == "none":
+        return payload
+    errors = payload.get("llm_errors") or []
+    if not errors:
+        payload["llm_status"] = "ok"
+        return payload
+    real = [e for e in errors if "omitido tras fallos consecutivos" not in e]
+    ok = sum(1 for item in payload.get("items", []) for s in (item.get("provenance") or {}).get("sources", [])
+             if s.get("source") == "ia" and s.get("status") not in (None, "no_evaluable"))
+    causes: dict[str, int] = {}
+    for error in real:
+        cause = error.split(": ", 1)[1] if ": " in error else error
+        causes[cause] = causes.get(cause, 0) + 1
+    payload["llm_status"] = "partial" if ok else "failed"
+    payload["llm_error_causes"] = [{"message": m, "count": c} for m, c in causes.items()]
+    payload.setdefault("llm_calls_total", len(errors) + ((payload.get("usage") or {}).get("calls") or 0))
+    payload.setdefault("llm_calls_ok", (payload.get("usage") or {}).get("calls") or 0)
+    return payload
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -137,7 +159,7 @@ class Database:
 
     @staticmethod
     def _summary(row: sqlite3.Row) -> dict:
-        payload = json.loads(row["payload"] or "{}")
+        payload = _backfill_llm_outcome(json.loads(row["payload"] or "{}"))
         return {
             "id": row["id"], "student_name": row["student_name"], "filename": row["filename"], "created_at": row["created_at"],
             "maturity_score": row["maturity_score"], "student_id": row["student_id"], "status": row["status"],
@@ -146,6 +168,8 @@ class Database:
             "traffic_light": payload.get("traffic_light"), "categories": payload.get("categories"),
             "blocking_items": payload.get("blocking_items", []), "evolution": payload.get("evolution"),
             "schema_version": payload.get("schema_version", 1),
+            "llm_status": payload.get("llm_status"),
+            "llm_error_causes": payload.get("llm_error_causes", []),
             "ai_text_status": next((item["status"] for item in payload.get("items", []) if item["id"] == "A1"), None),
         }
 
@@ -154,7 +178,7 @@ class Database:
             row = connection.execute(f"SELECT {SUMMARY_COLUMNS} FROM reports WHERE id = ?", (report_id,)).fetchone()
         if not row:
             return None
-        report = json.loads(row["payload"])
+        report = _backfill_llm_outcome(json.loads(row["payload"]))
         report.update({key: value for key, value in self._summary(row).items() if key not in ("categories", "evolution", "traffic_light", "blocking_items")})
         report.setdefault("document_id", row["id"])
         return report

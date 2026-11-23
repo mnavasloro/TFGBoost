@@ -19,15 +19,26 @@ OPEN_STATUSES = {"por_revisar", "no_cumple"}
 DISCLAIMER = "Este informe es una ayuda formativa generada automáticamente: puede contener errores. No es una calificación ni sustituye el criterio del tutor."
 
 
+_QUOTE_CHARS = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "«": '"', "»": '"'})
+
+
 def locate(text: str, quote: str | None) -> list[int] | None:
-    """Posición de una cita en el texto, tolerando saltos de línea y espacios del PDF."""
-    tokens = [token.strip("«»\"“”…") for token in re.findall(r"\S+", quote or "")]
+    """Posición de una cita en el texto.
+
+    Tolera lo que los modelos suelen alterar sin inventar: saltos de línea del PDF,
+    comillas tipográficas, puntuación entre palabras y citas cortadas con «...».
+    Una cita parafraseada o inventada no se localiza.
+    """
+    quote = (quote or "").translate(_QUOTE_CHARS)
+    quote = re.split(r"\.\.\.|…|\[\.\.\.\]", quote)[0]  # lo que sigue a «...» lo omitió el modelo
+    tokens = [re.sub(r"^\W+|\W+$", "", token) for token in quote.split()]
     tokens = [token for token in tokens if token]
     if not tokens:
         return None
+    separator = r"[^\w]*\s+[^\w]*"  # espacios o saltos de línea, con o sin puntuación alrededor
     # Cita completa y, si el modelo alteró el final, sus primeras 12 o 7 palabras.
     for size in [len(tokens)] + [n for n in (12, 7) if n < len(tokens)]:
-        pattern = r"\s+".join(re.escape(token) for token in tokens[:size])
+        pattern = separator.join(re.escape(token) for token in tokens[:size])
         if size == 1:
             pattern = rf"(?<!\w){pattern}(?!\w)"
         match = re.search(pattern, text) or re.search(pattern, text, re.IGNORECASE)
@@ -47,7 +58,8 @@ def _merge_item(item, rule: ItemResult | None, llm: ItemResult | None, llm_enabl
     return ItemResult(
         item.id,
         worst(*evaluated) if evaluated else "no_evaluable",
-        " ".join(f"{'Reglas' if p.sources == ['regla'] else model_name}: {p.evidence}" if len(parts) > 1 else p.evidence for p in parts if p.evidence),
+        # Una línea por fuente (en el Excel se ve como salto de línea dentro de la celda).
+        "\n".join(f"{'Reglas' if p.sources == ['regla'] else model_name}: {p.evidence}" if len(parts) > 1 else p.evidence for p in parts if p.evidence),
         [comment for p in parts for comment in p.comments],
         [source for p in parts for source in p.sources],
     )
@@ -70,16 +82,58 @@ def _provenance(item, rule: ItemResult | None, llm: ItemResult | None, final: It
     return {"sources": sources, "decided_by": decided_by, "rule": "El estado final es el más desfavorable entre las fuentes evaluadas."}
 
 
-def _verify_comments(text: str, result: ItemResult) -> None:
-    """Ancla las citas de la IA; si ninguna es verificable, no se sentencia «no cumple»."""
+def _verify_ai_result(text: str, result: ItemResult | None) -> tuple[ItemResult | None, list[dict]]:
+    """Comprueba que las citas de la IA están en el borrador y descarta las que no.
+
+    Un hallazgo cuya cita no aparece en el texto no se muestra ni cuenta como error
+    (el modelo la ha parafraseado o inventado). Si la IA señaló el punto solo con
+    citas inexistentes, su valoración se descarta y el punto queda «no evaluable»
+    por la IA (si hay reglas, decide su resultado). Las observaciones sin cita se
+    conservan. Devuelve el resultado depurado y lo descartado (para la traza).
+    """
+    if result is None:
+        return None, []
+    kept, discarded = [], []
     for comment in result.comments:
-        if comment.source == "ia" and comment.quote:
+        if comment.quote:
             comment.anchor = locate(text, comment.quote)
             comment.verified = comment.anchor is not None
-    ai_comments = [c for c in result.comments if c.source == "ia"]
-    if result.status == "no_cumple" and "ia" in result.sources and "regla" not in result.sources and ai_comments and not any(c.verified for c in ai_comments):
-        result.status = "por_revisar"
-        result.evidence += " (Las citas aportadas por el modelo no se han localizado en el texto: verifica este punto.)"
+            if not comment.verified:
+                discarded.append({"item": result.id, "quote": comment.quote, "feedback": comment.feedback, "location": comment.location})
+                continue
+        kept.append(comment)
+    result.comments = kept
+    if discarded and not kept and result.status in OPEN_STATUSES:
+        result.status = "no_evaluable"
+        result.evidence = "La IA señaló este punto citando texto que no aparece en el borrador; se ha descartado su valoración."
+    return result, discarded
+
+
+SKIPPED_MARK = "omitido tras fallos consecutivos"
+
+
+def llm_outcome(provider: LLMProvider | None, planned_calls: int, errors: list[str]) -> dict:
+    """Resumen del funcionamiento del modelo para avisar al usuario.
+
+    - llm_status: "ok", "partial" (algún bloque falló), "failed" (ninguna respuesta) o None (sin IA).
+    - llm_error_causes: causas distintas (sin repetir el bloque afectado ni los «omitidos»), con cuántas veces.
+    """
+    if provider is None:
+        return {"llm_status": None, "llm_error_causes": [], "llm_calls_ok": 0, "llm_calls_total": 0}
+    ok = max(0, planned_calls - len(errors))  # cada petición planificada acaba bien, con error u omitida
+    causes: dict[str, int] = {}
+    for error in errors:
+        if SKIPPED_MARK in error:
+            continue
+        cause = error.split(": ", 1)[1] if ": " in error else error
+        causes[cause] = causes.get(cause, 0) + 1
+    status = "ok" if not errors else "failed" if ok == 0 else "partial"
+    return {
+        "llm_status": status,
+        "llm_error_causes": [{"message": message, "count": count} for message, count in causes.items()],
+        "llm_calls_ok": ok,
+        "llm_calls_total": planned_calls,
+    }
 
 
 def compute_scores(checklist: Checklist, items: list[dict]) -> dict:
@@ -94,6 +148,7 @@ def compute_scores(checklist: Checklist, items: list[dict]) -> dict:
         selection = [item for item in items if item["category"] == key]
         categories[key] = {
             "label": meta["label"],
+            "letter": meta.get("letter", ""),
             "score": score(selection),
             "open": sum(item["status"] in OPEN_STATUSES for item in selection),
             "evaluated": sum(item["status"] in values for item in selection),
@@ -121,21 +176,25 @@ def analyse_document(
     rule_results, metrics = run_rules(text, sections, checklist)
     logger.info("[Pipeline] Reglas aplicadas en %.1f s (%d secciones detectadas).", perf_counter() - started, len(sections))
     trace.event("rules", seconds=round(perf_counter() - started, 2), metrics=metrics, results={item_id: result.to_dict() for item_id, result in rule_results.items()})
-    llm_results, usage, errors = {}, None, []
+    llm_results, usage, errors, planned_calls = {}, None, [], 0
     if provider:
-        llm_results, usage, errors = run_llm_review(text, sections, checklist, provider, progress, trace)
-    items = []
+        llm_results, usage, errors, planned_calls = run_llm_review(text, sections, checklist, provider, progress, trace)
+    items, discarded_ai = [], []
     model_name = provider.label if provider else "IA"
     for item in checklist.items:
-        rule, llm = rule_results.get(item.id), llm_results.get(item.id)
+        rule = rule_results.get(item.id)
+        llm, discarded = _verify_ai_result(text, llm_results.get(item.id))
+        discarded_ai.extend(discarded)
         result = _merge_item(item, rule, llm, provider is not None, model_name)
-        _verify_comments(text, result)
         items.append({
             **result.to_dict(),
             "category": item.category, "title": item.title, "severity": item.severity,
             "must_fix": item.must_fix, "method": item.method, "guidance": item.guidance, "weight": item.weight,
             "provenance": _provenance(item, rule, llm, result, provider),
         })
+    if discarded_ai:
+        trace.event("ai_comments_discarded", count=len(discarded_ai), comments=discarded_ai,
+                    note="Hallazgos de la IA cuya cita no aparece en el borrador: no se muestran al usuario ni cuentan como error.")
     scores = compute_scores(checklist, items)
     # Lo que verá el usuario, punto por punto, con la procedencia de cada afirmación.
     trace.event("output", model=provider.id if provider else "none", maturity_score=scores["maturity_score"], traffic_light=scores["traffic_light"],
@@ -161,6 +220,8 @@ def analyse_document(
         **scores,
         "usage": usage.to_dict() if usage else None,
         "llm_errors": errors,
+        "discarded_ai_comments": len(discarded_ai),
+        **llm_outcome(provider, planned_calls, errors),
         "duration_seconds": round(perf_counter() - started, 1),
         "disclaimer": DISCLAIMER,
     }

@@ -29,10 +29,14 @@ FIRST_PERSON = re.compile(
     r"|he (?:decidido|realizado|implementado|hecho|desarrollado|utilizado|usado|elegido|creado|dise[nñ]ado|optado|aprendido|tenido|podido|querido|intentado|conseguido))\b",
     re.IGNORECASE,
 )
+# Solo coloquialismos claramente inadecuados en una memoria académica. Palabras
+# neutras o simplemente imprecisas («cosa», «básicamente», «obviamente») no se marcan.
 COLLOQUIAL = re.compile(
-    r"\b(?:un mont[oó]n|a tope|guay|s[uú]per|cosas?|b[aá]sicamente|obviamente|la verdad es que|en plan|pillar|chulo|currar|o sea|un poco de todo)\b",
+    # Sin expresiones ambiguas: «que va» aparece en «al que va dirigido», «tela de» en «tela de araña».
+    r"\b(?:un mont[oó]n|mogoll[oó]n|a tope|guay|chulo|chula|currar|curro|pillar|flipar|flipante|en plan|s[uú]per\s+(?:bien|f[aá]cil|r[aá]pido|[uú]til|chulo))\b",
     re.IGNORECASE,
 )
+FIRST_PERSON_PERVASIVE = 5  # la primera persona del singular solo se marca si es un hábito, no un uso puntual
 FILLER = re.compile(
     r"\b(?:cabe (?:destacar|mencionar|se[nñ]alar|resaltar) que|es importante (?:destacar|mencionar|se[nñ]alar|resaltar)"
     r"|hoy en d[ií]a|a d[ií]a de hoy|en el mundo actual|en la sociedad actual|cada vez m[aá]s"
@@ -279,12 +283,17 @@ def _long_sentences(doc: _Document) -> ItemResult:
 
 
 def _register(doc: _Document) -> ItemResult:
+    """Registro: solo marca lo claramente inadecuado (coloquialismos o un uso
+    reiterado de la primera persona del singular). Nunca pasa de «por revisar»."""
     first = doc.body_matches(FIRST_PERSON)
     colloquial = doc.body_matches(COLLOQUIAL)
-    comments = [_comment(doc.text, m.start(), m.end(), f"Primera persona del singular («{m.group(0)}»): usa un registro impersonal o el plural de modestia de forma consistente.", doc.section_at(m.start())) for m in first[:4]]
-    comments += [_comment(doc.text, m.start(), m.end(), f"Expresión coloquial o imprecisa («{m.group(0)}»): sustitúyela por un término preciso o un dato.", doc.section_at(m.start())) for m in colloquial[:4]]
-    total = len(first) + len(colloquial)
-    return ItemResult("L5", _status_by_count(total, 3, 15), f"Primera persona del singular: {len(first)} apariciones; expresiones coloquiales o vagas: {len(colloquial)}.", comments, ["regla"])
+    pervasive_first = len(first) >= FIRST_PERSON_PERVASIVE
+    comments = [_comment(doc.text, m.start(), m.end(), f"Expresión coloquial («{m.group(0)}»), inadecuada en una memoria académica: sustitúyela por un término preciso o un dato.", doc.section_at(m.start())) for m in colloquial[:5]]
+    if pervasive_first:
+        comments += [_comment(doc.text, m.start(), m.end(), f"Primera persona del singular («{m.group(0)}»), usada de forma reiterada: valora un registro impersonal o el plural de modestia.", doc.section_at(m.start())) for m in first[:3]]
+    status = "por_revisar" if colloquial or pervasive_first else "cumple"
+    detail = " (uso reiterado)" if pervasive_first else " (uso puntual, no se marca)" if first else ""
+    return ItemResult("L5", status, f"Coloquialismos claramente inadecuados: {len(colloquial)}; primera persona del singular: {len(first)} apariciones{detail}.", comments, ["regla"])
 
 
 def _filler(doc: _Document) -> ItemResult:

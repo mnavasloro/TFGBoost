@@ -84,6 +84,9 @@ def load_checklist(path: Path) -> Checklist:
             raise ValueError(f"Severidad no válida en {entry['id']}: {entry['severity']}")
         if entry["category"] not in raw["categories"]:
             raise ValueError(f"Categoría desconocida en {entry['id']}: {entry['category']}")
+        letter = raw["categories"][entry["category"]].get("letter")
+        if letter and not entry["id"].startswith(letter):
+            raise ValueError(f"El código {entry['id']} debería empezar por «{letter}», la letra de su aspecto ({entry['category']}).")
         if "llm" in entry["method"] and not entry.get("question"):
             raise ValueError(f"El punto {entry['id']} usa IA pero no tiene pregunta.")
         survey = entry.get("survey")

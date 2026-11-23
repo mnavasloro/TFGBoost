@@ -37,6 +37,30 @@ td.actions>*{margin-right:10px;vertical-align:middle}
 .radio small{color:var(--muted);font-size:.83rem}
 @media(min-width:900px){#upload-form>.routing{grid-column:2}}
 
+/* Avisos de fallo del modelo */
+#status.status-error{color:var(--bad);font-weight:700}
+#status.status-warning{color:var(--rev);font-weight:700}
+.llm-notice{border:1px solid var(--bad);background:var(--bad-bg)}
+.llm-notice ul{margin:4px 0}
+.llm-notice p{margin:6px 0}
+.score-cell .error-text{font-weight:400;font-size:.8rem}
+
+/* Leyenda de códigos (L1, E2…) */
+.code-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.85rem;color:var(--muted);margin:-4px 0 12px}
+.code-legend strong{color:var(--ink);font-family:ui-monospace,monospace}
+
+/* Evidencias por fuente */
+.evidence-list{display:grid;gap:8px;margin:10px 0}
+.evidence-row{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:#fbfcff}
+.evidence-row.ia{background:#f7f6ff;border-color:#dcd9ff}
+.evidence-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.evidence-head .src{font-size:.78rem}
+.evidence-text{color:#33425c;font-size:.95rem}
+.evidence-text p{margin:2px 0}
+.evidence-text ul{margin:2px 0;padding-left:20px}
+.evidence-text li{margin:2px 0}
+.evidence-decided{margin:0;font-size:.85rem;color:var(--muted)}
+
 /* Semáforo */
 .light{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;background:var(--na);vertical-align:middle}
 .light.big{width:18px;height:18px}

@@ -16,8 +16,23 @@ Versión `2026-11`. Documento generado desde [`app/checklist/tfg_checklist.json`
 - Las citas aportadas por la IA se buscan literalmente en el borrador; si ninguna aparece, el punto no puede quedar en «no cumple» (mitiga las alucinaciones, la principal preocupación de los tutores en la encuesta).
 - **Madurez**: La madurez es la media ponderada del estado de cada punto evaluado (cumple = 1, por revisar = 0,5, no cumple = 0). El peso de cada punto es su prioridad en la encuesta: 0,7 × frecuencia media normalizada + 0,3 × proporción de tutores que lo señalan como el que más tiempo consume. Los puntos sin dato de encuesta usan el peso por defecto.
 - **Semáforo**: verde ≥ 75 sin puntos imprescindibles en «no cumple»; ámbar ≥ 50; rojo por debajo.
-- **Imprescindible**: errores que los tutores piden corregir siempre antes de enviar (encuesta, P11). Si alguno queda en «no cumple», el estudiante debe corregirlo o justificar por qué no aplica antes de enviar el borrador al tutor.
+- **Imprescindible**: errores que los tutores piden corregir siempre antes de enviar (encuesta, P11). Se destacan en el informe y en el panel del tutor, pero no bloquean el envío: para enviar solo cuenta la madurez total.
 - La herramienta nunca reescribe el texto (encuesta, P16): señala el problema, explica por qué importa y orienta la corrección.
+
+## Códigos de los puntos
+
+Cada punto se identifica con la letra de su aspecto y un número (p. ej., E1 es el primer punto de Estructura).
+
+| Letra | Aspecto | Puntos |
+|---|---|---|
+| L | Ortografía y redacción | L1, L2, L3, L4, L5, L6, L7 |
+| E | Estructura y normativa | E1, E2, E3, E4, E5, E6 |
+| C | Coherencia y argumentación | C1, C2, C3, C4 |
+| N | Contenido y claridad | N1, N2, N3, N4, N5 |
+| R | Citas y fuentes | R1, R2, R3, R4 |
+| F | Figuras, tablas y anexos | F1, F2, F3 |
+| A | Autoría e integridad | A1, A2 |
+| P | Requisitos formales y éticos | P1, P2, P3 |
 
 ## Resumen priorizado
 
@@ -25,44 +40,44 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 
 | ID | Punto | Categoría | Método | Imprescindible | Frecuencia media (1-5) | % tutores 4-5 | Votos «más tiempo» | Peso |
 |---|---|---|---|---|---|---|---|---|
-| R1 | Afirmaciones respaldadas por citas | Citas y fuentes | Modelo de IA |  | 4.56 | 94 % | 9 | 0.792 |
-| E3 | Introducción con motivación, objetivos y alcance claros | Estructura y normativa | Modelo de IA |  | 4.0 | 75 % | 10 | 0.712 |
-| L4 | Frases largas, confusas o mal construidas | Ortografía y redacción | Regla + IA | Sí | 4.19 | 81 % | 7 | 0.69 |
-| N2 | Decisiones técnicas justificadas | Contenido y claridad | Modelo de IA |  | 4.06 | 62 % | 7 | 0.667 |
-| L6 | Redundancias y texto de relleno | Ortografía y redacción | Regla + IA |  | 4.12 | 81 % | 6 | 0.658 |
-| C2 | Saltos lógicos y conexión entre secciones | Coherencia y argumentación | Modelo de IA |  | 3.75 | 62 % | 9 | 0.65 |
-| N3 | Resultados analizados e interpretados | Contenido y claridad | Modelo de IA |  | 3.81 | 62 % | 7 | 0.623 |
-| E2 | Equilibrio entre capítulos | Estructura y normativa | Regla + IA | Sí | 3.94 | 62 % | 5 | 0.608 |
-| L5 | Registro poco académico (coloquialismos, primera persona inadecuada) | Ortografía y redacción | Regla + IA | Sí | 3.69 | 56 % | 7 | 0.602 |
-| C3 | Conclusiones con reflexión propia | Coherencia y argumentación | Modelo de IA |  | 3.94 | 69 % | 4 | 0.589 |
-| R2 | Formato de citas consistente | Citas y fuentes | Regla + IA | Sí | 3.94 | 75 % | 3 | 0.571 |
-| A1 | Voz propia: pasajes genéricos sin aportación del estudiante | Autoría e integridad | Modelo de IA |  | 3.38 | 50 % | 8 | 0.567 |
-| N1 | Términos técnicos, siglas y conceptos definidos | Contenido y claridad | Regla + IA | Sí | 3.62 | 56 % | 5 | 0.552 |
-| F1 | Figuras y tablas numeradas, con pie y citadas en el texto | Figuras, tablas y anexos | Regla + IA | Sí | 3.62 | 50 % | 4 | 0.533 |
-| R3 | Correspondencia entre citas y bibliografía | Citas y fuentes | Regla automática | Sí | 3.75 | 69 % | 2 | 0.519 |
-| C1 | Objetivos alineados con resultados y conclusiones | Coherencia y argumentación | Modelo de IA | Sí | 3.31 | 44 % | 6 | 0.517 |
-| L3 | Puntuación y espaciado | Ortografía y redacción | Regla + IA |  | 3.5 | 56 % | 4 | 0.512 |
-| L2 | Errores gramaticales y de concordancia | Ortografía y redacción | Modelo de IA |  | 3.56 | 56 % | 2 | 0.485 |
-| L7 | Terminología y estilo consistentes | Ortografía y redacción | Modelo de IA |  | – | – | – | 0.45 |
-| E5 | Restos de borrador (TODO, secciones vacías, marcadores) | Estructura y normativa | Regla + IA | Sí | – | – | – | 0.45 |
-| E6 | Contenido en el capítulo adecuado | Estructura y normativa | Modelo de IA |  | – | – | – | 0.45 |
-| C4 | Afirmaciones proporcionadas a la evidencia | Coherencia y argumentación | Modelo de IA |  | – | – | – | 0.45 |
-| N4 | Metodología y requisitos trazables | Contenido y claridad | Modelo de IA |  | – | – | – | 0.45 |
-| N5 | Limitaciones y trabajo futuro concretos | Contenido y claridad | Modelo de IA |  | – | – | – | 0.45 |
-| R4 | Fiabilidad y variedad de las fuentes | Citas y fuentes | Regla + IA |  | – | – | – | 0.45 |
-| F2 | Fuente indicada en figuras y tablas ajenas | Figuras, tablas y anexos | Modelo de IA |  | – | – | – | 0.45 |
-| F3 | Legibilidad y tamaño de figuras, capturas y código | Figuras, tablas y anexos | Comprobación manual |  | – | – | – | 0.45 |
-| P1 | Páginas preliminares y requisitos formales | Requisitos formales y éticos | Modelo de IA |  | – | – | – | 0.45 |
-| P2 | Protección de datos, ética e impacto | Requisitos formales y éticos | Modelo de IA |  | – | – | – | 0.45 |
-| P3 | Datos sensibles, credenciales y repositorio | Requisitos formales y éticos | Regla + IA | Sí | – | – | – | 0.45 |
-| E4 | Resumen y abstract coherentes con el contenido | Estructura y normativa | Regla + IA |  | 3.06 | 31 % | 4 | 0.435 |
-| E1 | Secciones obligatorias según la normativa | Estructura y normativa | Regla automática | Sí | 3.0 | 25 % | 4 | 0.425 |
-| A2 | Posible copia o parafraseo excesivo de fuentes | Autoría e integridad | Modelo de IA |  | 2.81 | 19 % | 3 | 0.373 |
-| L1 | Faltas de ortografía, acentuación y erratas | Ortografía y redacción | Modelo de IA | Sí | 3.0 | 31 % | 1 | 0.369 |
+| R1 | Afirmaciones respaldadas por citas | R · Citas y fuentes | Modelo de IA |  | 4.56 | 94 % | 9 | 0.792 |
+| E3 | Introducción con motivación, objetivos y alcance claros | E · Estructura y normativa | Modelo de IA |  | 4.0 | 75 % | 10 | 0.712 |
+| L4 | Frases largas, confusas o mal construidas | L · Ortografía y redacción | Regla + IA | Sí | 4.19 | 81 % | 7 | 0.69 |
+| N2 | Decisiones técnicas justificadas | N · Contenido y claridad | Modelo de IA |  | 4.06 | 62 % | 7 | 0.667 |
+| L6 | Redundancias y texto de relleno | L · Ortografía y redacción | Regla + IA |  | 4.12 | 81 % | 6 | 0.658 |
+| C2 | Saltos lógicos y conexión entre secciones | C · Coherencia y argumentación | Modelo de IA |  | 3.75 | 62 % | 9 | 0.65 |
+| N3 | Resultados analizados e interpretados | N · Contenido y claridad | Modelo de IA |  | 3.81 | 62 % | 7 | 0.623 |
+| E2 | Equilibrio entre capítulos | E · Estructura y normativa | Regla + IA | Sí | 3.94 | 62 % | 5 | 0.608 |
+| L5 | Registro poco académico (coloquialismos, primera persona inadecuada) | L · Ortografía y redacción | Regla + IA |  | 3.69 | 56 % | 7 | 0.602 |
+| C3 | Conclusiones con reflexión propia | C · Coherencia y argumentación | Modelo de IA |  | 3.94 | 69 % | 4 | 0.589 |
+| R2 | Formato de citas consistente | R · Citas y fuentes | Regla + IA | Sí | 3.94 | 75 % | 3 | 0.571 |
+| A1 | Voz propia: pasajes genéricos sin aportación del estudiante | A · Autoría e integridad | Modelo de IA |  | 3.38 | 50 % | 8 | 0.567 |
+| N1 | Términos técnicos, siglas y conceptos definidos | N · Contenido y claridad | Regla + IA | Sí | 3.62 | 56 % | 5 | 0.552 |
+| F1 | Figuras y tablas numeradas, con pie y citadas en el texto | F · Figuras, tablas y anexos | Regla + IA | Sí | 3.62 | 50 % | 4 | 0.533 |
+| R3 | Correspondencia entre citas y bibliografía | R · Citas y fuentes | Regla automática | Sí | 3.75 | 69 % | 2 | 0.519 |
+| C1 | Objetivos alineados con resultados y conclusiones | C · Coherencia y argumentación | Modelo de IA | Sí | 3.31 | 44 % | 6 | 0.517 |
+| L3 | Puntuación y espaciado | L · Ortografía y redacción | Regla + IA |  | 3.5 | 56 % | 4 | 0.512 |
+| L2 | Errores gramaticales y de concordancia | L · Ortografía y redacción | Modelo de IA |  | 3.56 | 56 % | 2 | 0.485 |
+| L7 | Terminología y estilo consistentes | L · Ortografía y redacción | Modelo de IA |  | – | – | – | 0.45 |
+| E5 | Restos de borrador (TODO, secciones vacías, marcadores) | E · Estructura y normativa | Regla + IA | Sí | – | – | – | 0.45 |
+| E6 | Contenido en el capítulo adecuado | E · Estructura y normativa | Modelo de IA |  | – | – | – | 0.45 |
+| C4 | Afirmaciones proporcionadas a la evidencia | C · Coherencia y argumentación | Modelo de IA |  | – | – | – | 0.45 |
+| N4 | Metodología y requisitos trazables | N · Contenido y claridad | Modelo de IA |  | – | – | – | 0.45 |
+| N5 | Limitaciones y trabajo futuro concretos | N · Contenido y claridad | Modelo de IA |  | – | – | – | 0.45 |
+| R4 | Fiabilidad y variedad de las fuentes | R · Citas y fuentes | Regla + IA |  | – | – | – | 0.45 |
+| F2 | Fuente indicada en figuras y tablas ajenas | F · Figuras, tablas y anexos | Modelo de IA |  | – | – | – | 0.45 |
+| F3 | Legibilidad y tamaño de figuras, capturas y código | F · Figuras, tablas y anexos | Comprobación manual |  | – | – | – | 0.45 |
+| P1 | Páginas preliminares y requisitos formales | P · Requisitos formales y éticos | Modelo de IA |  | – | – | – | 0.45 |
+| P2 | Protección de datos, ética e impacto | P · Requisitos formales y éticos | Modelo de IA |  | – | – | – | 0.45 |
+| P3 | Datos sensibles, credenciales y repositorio | P · Requisitos formales y éticos | Regla + IA | Sí | – | – | – | 0.45 |
+| E4 | Resumen y abstract coherentes con el contenido | E · Estructura y normativa | Regla + IA |  | 3.06 | 31 % | 4 | 0.435 |
+| E1 | Secciones obligatorias según la normativa | E · Estructura y normativa | Regla automática | Sí | 3.0 | 25 % | 4 | 0.425 |
+| A2 | Posible copia o parafraseo excesivo de fuentes | A · Autoría e integridad | Modelo de IA |  | 2.81 | 19 % | 3 | 0.373 |
+| L1 | Faltas de ortografía, acentuación y erratas | L · Ortografía y redacción | Modelo de IA | Sí | 3.0 | 31 % | 1 | 0.369 |
 
 ## Detalle por categoría
 
-### Ortografía y redacción
+### L · Ortografía y redacción (puntos L1, L2…)
 
 #### L1 · Faltas de ortografía, acentuación y erratas
 
@@ -94,10 +109,10 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 
 #### L5 · Registro poco académico (coloquialismos, primera persona inadecuada)
 
-- **Método**: Regla + IA · **Gravedad**: Importante · **Imprescindible**
+- **Método**: Regla + IA · **Gravedad**: Menor
 - **Origen**: encuesta P8a, encuesta P9, encuesta P11
-- **Pregunta al modelo**: Señala coloquialismos, expresiones informales, valoraciones subjetivas sin respaldo y usos de la primera persona del singular inadecuados para una memoria técnica. Cita el fragmento.
-- **Orientación al estudiante**: Una memoria técnica usa un registro impersonal o la primera persona del plural de forma consistente. Sustituye las valoraciones ("muy bueno", "genial") por datos o argumentos.
+- **Pregunta al modelo**: Señala SOLO expresiones claramente inadecuadas para una memoria académica: coloquialismos, jerga o expresiones vulgares ("guay", "un montón", "a tope", "en plan") y un uso informal y reiterado de la primera persona del singular ("yo creo que", "me parece"). No señales palabras neutras, la primera persona del plural ni usos puntuales y correctos de la primera persona. Si no hay nada claramente inadecuado, el estado es "cumple". Cita el fragmento.
+- **Orientación al estudiante**: Evita coloquialismos y jerga ("guay", "un montón", "en plan") y valoraciones sin respaldo ("genial", "muy bueno"): sustitúyelos por términos precisos, datos o argumentos. Una memoria técnica usa un registro impersonal o la primera persona del plural de forma consistente.
 
 #### L6 · Redundancias y texto de relleno
 
@@ -113,7 +128,7 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 - **Pregunta al modelo**: ¿Se usa un único término por concepto? Señala sinónimos alternados para el mismo concepto técnico, extranjerismos innecesarios o sin cursiva, y cambios de persona gramatical o tiempo verbal.
 - **Orientación al estudiante**: Elige un término por concepto y mantenlo en todo el documento; registra los términos en el glosario.
 
-### Estructura y normativa
+### E · Estructura y normativa (puntos E1, E2…)
 
 #### E1 · Secciones obligatorias según la normativa
 
@@ -156,7 +171,7 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 - **Pregunta al modelo**: ¿Se distinguen estado del arte (trabajos de otros), marco tecnológico (herramientas utilizadas) y desarrollo (trabajo propio)? Señala contenido que esté en un capítulo equivocado.
 - **Orientación al estudiante**: Estado del arte: qué han hecho otros y en qué se diferencia tu propuesta. Marco tecnológico: con qué herramientas trabajas y por qué. Desarrollo: qué has hecho tú.
 
-### Coherencia y argumentación
+### C · Coherencia y argumentación (puntos C1, C2…)
 
 #### C1 · Objetivos alineados con resultados y conclusiones
 
@@ -186,7 +201,7 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 - **Pregunta al modelo**: ¿Alguna conclusión o afirmación sobre el sistema va más allá de lo que demuestran los resultados (generalizaciones, superlativos, "el sistema es eficiente/robusto" sin medida)? Cita el fragmento.
 - **Orientación al estudiante**: Cada afirmación sobre la calidad del trabajo debe apoyarse en un resultado concreto; si no lo hay, matiza la afirmación o preséntala como hipótesis.
 
-### Contenido y claridad
+### N · Contenido y claridad (puntos N1, N2…)
 
 #### N1 · Términos técnicos, siglas y conceptos definidos
 
@@ -223,7 +238,7 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 - **Pregunta al modelo**: ¿Se reconocen limitaciones del trabajo y se proponen líneas futuras concretas y realistas (no genéricas)?
 - **Orientación al estudiante**: Reconocer limitaciones demuestra espíritu crítico. Propón trabajo futuro concreto y justificado por esas limitaciones.
 
-### Citas y fuentes
+### R · Citas y fuentes (puntos R1, R2…)
 
 #### R1 · Afirmaciones respaldadas por citas
 
@@ -252,7 +267,7 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 - **Pregunta al modelo**: ¿Las fuentes son fiables, relevantes y actuales (artículos, libros, documentación oficial) o predominan blogs, foros, Wikipedia y páginas comerciales? ¿Hay equilibrio entre fuentes académicas y web?
 - **Orientación al estudiante**: Prioriza artículos revisados por pares, libros y documentación oficial. Usa la biblioteca de la UPM y valora la autoridad de cada fuente.
 
-### Figuras, tablas y anexos
+### F · Figuras, tablas y anexos (puntos F1, F2…)
 
 #### F1 · Figuras y tablas numeradas, con pie y citadas en el texto
 
@@ -274,7 +289,7 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 - **Origen**: encuesta P10 (tamaño de figuras), revision
 - **Orientación al estudiante**: Comprueba manualmente que las figuras se leen impresas sin ampliar, que las capturas no son decorativas ni redundantes y que no muestran datos personales, credenciales o rutas locales. El análisis de texto no puede verificar el aspecto visual.
 
-### Autoría e integridad
+### A · Autoría e integridad (puntos A1, A2…)
 
 #### A1 · Voz propia: pasajes genéricos sin aportación del estudiante
 
@@ -290,7 +305,7 @@ Ordenado por peso (prioridad según la encuesta a 16 tutores; los puntos sin dat
 - **Pregunta al modelo**: ¿Hay pasajes que parecen copiados o traducidos casi literalmente de una fuente (cambios bruscos de estilo, terminología distinta, sin cita)? Señálalos solo como sospecha a verificar.
 - **Orientación al estudiante**: Las ideas ajenas se citan y se explican con tus palabras; las citas literales van entre comillas con su referencia. Es una sospecha a comprobar, no una acusación.
 
-### Requisitos formales y éticos
+### P · Requisitos formales y éticos (puntos P1, P2…)
 
 #### P1 · Páginas preliminares y requisitos formales
 

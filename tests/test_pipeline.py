@@ -77,11 +77,17 @@ def test_pipeline_with_model_verifies_quotes(sample_text):
     assert report["usage"]["calls"] == len(get_checklist().groups)
 
 
-def test_unverifiable_ai_quotes_cannot_fail_an_item(sample_text):
+def test_findings_quoting_text_not_in_the_draft_are_not_errors(sample_text):
     report = analyse_document(sample_text, "tfg.pdf", "id-3", FakeProvider(quote="Esta frase no aparece en el borrador original"))
-    c1 = next(item for item in report["items"] if item["id"] == "C1")
-    assert c1["status"] == "por_revisar"
-    assert c1["comments"][0]["verified"] is False
+    items = {item["id"]: item for item in report["items"]}
+    # Solo IA: sin citas reales, el punto no se marca como error ni muestra el hallazgo.
+    assert items["C1"]["status"] == "no_evaluable" and items["C1"]["comments"] == []
+    # Reglas + IA: decide el resultado de las reglas; el hallazgo inventado no aparece.
+    assert all(c["source"] == "regla" for c in items["L4"]["comments"])
+    assert items["L4"]["status"] in {"cumple", "por_revisar", "no_cumple"}
+    assert report["discarded_ai_comments"] > 0
+    honest = analyse_document(sample_text, "tfg.pdf", "id-4", FakeProvider())
+    assert next(i for i in honest["items"] if i["id"] == "C1")["status"] == "no_cumple"  # con cita real, sí cuenta
 
 
 def test_small_context_models_get_section_chunks(sample_text):
@@ -106,6 +112,10 @@ def test_locate_tolerates_pdf_line_breaks():
     text = "Primera línea del párrafo\ncontinúa aquí con más texto."
     assert locate(text, "del párrafo continúa aquí") is not None
     assert locate(text, "no existe en el texto") is None
+    # Alteraciones típicas sin inventar: «...», comillas tipográficas y comas.
+    assert locate(text, "del párrafo continúa aquí con ...") is not None
+    assert locate(text, "“Primera línea” del párrafo") is not None
+    assert locate(text, "Primera línea del párrafo, continúa aquí") is not None
 
 
 def test_compare_versions_tracks_resolution():
@@ -145,3 +155,54 @@ def test_repeated_table_cells_from_pdf_are_not_flagged():
     text = "1. Marco tecnológico\nModelo \nProveedor \nCoste \n" + cell + "Gemma \nGoogle \n" + cell + "Texto normal del capítulo que explica la tabla anterior.\n"
     results, _ = run_rules(text, find_sections(text, checklist.required_sections), checklist)
     assert "0 oraciones repetidas" in results["L6"].evidence
+
+
+def test_item_codes_start_with_their_aspect_letter():
+    import json
+    from pathlib import Path
+    from app.checklist import load_checklist
+    checklist = get_checklist()
+    letters = {key: c["letter"] for key, c in checklist.categories.items()}
+    assert len(set(letters.values())) == len(letters)  # una letra distinta por aspecto
+    assert all(item.id.startswith(letters[item.category]) for item in checklist.items)
+    # Un código que no casa con su aspecto se rechaza al cargar la checklist.
+    raw = json.loads(Path("app/checklist/tfg_checklist.json").read_text(encoding="utf-8"))
+    raw["items"][0]["id"] = "X9"
+    broken = Path(__file__).parent / "_broken_checklist.json"
+    broken.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    try:
+        import pytest
+        with pytest.raises(ValueError, match="letra"):
+            load_checklist(broken)
+    finally:
+        broken.unlink()
+
+
+def test_located_and_unquoted_ai_findings_are_kept(sample_text):
+    from app.schemas import Comment, ItemResult
+    from app.services.pipeline import _verify_ai_result
+    result = ItemResult("C1", "por_revisar", "x", [
+        Comment(feedback="real", quote="El sistema propuesto analiza borradores académicos", source="ia"),
+        Comment(feedback="inventado", quote="una frase que el modelo se ha inventado por completo", source="ia"),
+        Comment(feedback="observación general sin cita", quote=None, source="ia"),
+    ], ["ia"])
+    cleaned, discarded = _verify_ai_result(sample_text, result)
+    assert [c.feedback for c in cleaned.comments] == ["real", "observación general sin cita"]
+    assert cleaned.status == "por_revisar" and [d["feedback"] for d in discarded] == ["inventado"]
+
+
+def _l5(text):
+    checklist = get_checklist()
+    results, _ = run_rules(text, find_sections(text, checklist.required_sections), checklist)
+    return results["L5"]
+
+
+def test_register_only_flags_clearly_inappropriate_language():
+    neutral = "1. Introducción\nBásicamente, la cosa es que obviamente el sistema funciona. Yo creo que el enfoque es adecuado.\n"
+    assert _l5(neutral).status == "cumple" and _l5(neutral).comments == []
+    slang = "1. Introducción\nEl resultado es guay y el sistema procesa un montón de documentos.\n"
+    result = _l5(slang)
+    assert result.status == "por_revisar" and {c.quote.split()[0] for c in result.comments} and len(result.comments) == 2
+    habitual = "1. Introducción\n" + "Yo creo que funciona. Me parece correcto. He decidido usarlo. Personalmente lo prefiero. Pienso que es útil. " * 2 + "\n"
+    assert _l5(habitual).status == "por_revisar"  # primera persona del singular como hábito
+    assert not get_checklist().item("L5").must_fix and get_checklist().item("L5").severity == "menor"

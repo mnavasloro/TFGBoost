@@ -20,7 +20,16 @@ async function api(url, options = {}) {
 }
 async function getChecklist() { if (!checklistDef) checklistDef = await api('/api/checklist'); return checklistDef; }
 function catColor(key) { return checklistDef?.categories?.[key]?.color || '#5146e5'; }
-function catLabel(key) { return checklistDef?.categories?.[key]?.label || key; }
+function catLetter(key) { return checklistDef?.categories?.[key]?.letter || ''; }
+// «E · Estructura y normativa»: la letra es la inicial de los códigos de sus puntos (E1, E2…).
+function catLabel(key) { const c = checklistDef?.categories?.[key]; return c ? (c.letter ? `${c.letter} · ${c.label}` : c.label) : key; }
+// «E1 (Secciones obligatorias según la normativa)» a partir de un código suelto.
+function itemName(id) { const title = checklistDef?.items?.[id]?.title; return title ? `${id} (${title})` : id; }
+// Leyenda de letras para entender los códigos de los puntos.
+function codeLegend() {
+  const entries = Object.values(checklistDef?.categories || {}).filter(c => c.letter).map(c => `<span><strong>${esc(c.letter)}</strong> ${esc(c.label)}</span>`).join('');
+  return entries ? `<p class="code-legend" title="Cada punto se identifica con la letra de su aspecto y un número">Códigos de los puntos: ${entries}</p>` : '';
+}
 
 // --- Informe -------------------------------------------------------------------
 async function openReport(id) {
@@ -36,13 +45,13 @@ function renderReport() {
   const r = current.report;
   if (!r.items) { reportNode.innerHTML = renderLegacy(r); return; }
   const usage = r.usage && ROLE === 'tutor' ? ` · ${r.usage.calls} llamadas, ${(r.usage.input_tokens + r.usage.cache_read_tokens + r.usage.cache_write_tokens).toLocaleString('es-ES')} tokens de entrada${r.usage.cost_usd ? `, ~${r.usage.cost_usd.toFixed(3)} US$` : ''}` : '';
-  const evolution = r.evolution ? `<div class="banner ${r.evolution.score_delta >= 0 ? 'good' : 'bad'}"><strong>${r.evolution.score_delta >= 0 ? '+' : ''}${r.evolution.score_delta} puntos</strong> respecto a la versión anterior · ${r.evolution.resolved.length} avisos resueltos · ${r.evolution.persisting.length} persisten · ${r.evolution.new.length} nuevos${r.evolution.claimed_fixed_but_persisting.length ? `<br><span class="warn-text">Marcaste como corregidos ${r.evolution.claimed_fixed_but_persisting.map(esc).join(', ')}, pero se siguen detectando.</span>` : ''}</div>` : '';
-  const llmErrors = r.llm_errors?.length ? `<div class="banner bad"><strong>El modelo no completó todas las comprobaciones.</strong> Los puntos afectados aparecen como «no evaluable».<details><summary>Detalles</summary><ul>${r.llm_errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></details></div>` : '';
+  const evolution = r.evolution ? `<div class="banner ${r.evolution.score_delta >= 0 ? 'good' : 'bad'}"><strong>${r.evolution.score_delta >= 0 ? '+' : ''}${r.evolution.score_delta} puntos</strong> respecto a la versión anterior · ${r.evolution.resolved.length} avisos resueltos · ${r.evolution.persisting.length} persisten · ${r.evolution.new.length} nuevos${r.evolution.claimed_fixed_but_persisting.length ? `<br><span class="warn-text">Marcaste como corregidos ${r.evolution.claimed_fixed_but_persisting.map(id => esc(itemName(id))).join(', ')}, pero se siguen detectando.</span>` : ''}</div>` : '';
+  const llmErrors = renderLlmNotice(r);
   const tutorFeedback = r.tutor_review ? `<div class="banner info"><strong>Feedback del tutor</strong><p class="pre">${esc(r.tutor_review.comments)}</p>${r.tutor_review.stored_filename ? `<a class="file-link" href="/api/reports/${encodeURIComponent(r.document_id)}/reviews/latest/document" target="_blank">Abrir documento comentado</a>` : ''}</div>` : '';
   const revision = r.revision_check ? `<div class="banner ${r.revision_check.status === 'attention' ? 'bad' : 'info'}"><strong>¿Se aplicó el feedback anterior del tutor?</strong> ${esc(r.revision_check.message)}<details><summary>${r.revision_check.addressed.length} sugerencias con indicios de cambio · ${r.revision_check.pending.length} sin indicios</summary><ul>${r.revision_check.pending.map(p => `<li>Sin indicios: ${esc(p.suggestion)}</li>`).join('')}${r.revision_check.addressed.map(p => `<li>Con indicios (${esc(p.evidence_terms.join(', '))}): ${esc(p.suggestion)}</li>`).join('')}</ul></details></div>` : '';
   const categories = Object.entries(r.categories).filter(([, c]) => c.evaluated || c.open).map(([key, c]) => `
     <button class="cat-card ${current.category === key ? 'active' : ''}" data-category="${esc(key)}" style="--cat:${catColor(key)}">
-      <span>${esc(c.label)}</span><strong>${c.score ?? '–'}${c.score != null ? '<small>/100</small>' : ''}</strong>
+      <span>${esc(catLabel(key))}</span><strong>${c.score ?? '–'}${c.score != null ? '<small>/100</small>' : ''}</strong>
       <span class="bar"><i style="width:${c.score ?? 0}%"></i></span><small>${c.open} aviso${c.open === 1 ? '' : 's'} abierto${c.open === 1 ? '' : 's'}</small>
     </button>`).join('');
   reportNode.innerHTML = `<div class="card report">
@@ -55,7 +64,7 @@ function renderReport() {
     </div>
     ${evolution}${llmErrors}${tutorFeedback}${revision}
     ${ROLE === 'student' ? renderSubmitBox(r) : renderSubmissionInfo(r)}
-    <h3>Resumen por categoría</h3><div class="cat-grid">${categories}</div>
+    <h3>Resumen por categoría</h3>${codeLegend()}<div class="cat-grid">${categories}</div>
     <div class="tabs" role="tablist"><button role="tab" data-view="checklist" class="${current.view === 'checklist' ? 'active' : ''}">Checklist</button><button role="tab" data-view="document" class="${current.view === 'document' ? 'active' : ''}">Borrador con comentarios</button></div>
     <div id="report-view"></div>
   </div>`;
@@ -65,6 +74,32 @@ function renderReport() {
   renderView();
 }
 
+function modelName(r) { return esc(r.model_label || shortModel(r.model)); }
+
+// Aviso de fallo del modelo de IA: qué falló, por qué, qué implica y qué hacer.
+function renderLlmNotice(r) {
+  if (!r.llm_errors?.length) return '';
+  const status = r.llm_status || 'partial';
+  const causes = (r.llm_error_causes || []).map(c => `<li>${esc(c.message)}${c.count > 1 ? ` <span class="muted">(${c.count} veces)</span>` : ''}</li>`).join('');
+  const local = String(r.model || '').startsWith('ollama:');
+  const advice = local
+    ? 'Puede deberse a que el servidor está sin memoria o con Ollama detenido. Vuelve a analizar el borrador más tarde o elige otro modelo.'
+    : 'Vuelve a analizar el borrador más tarde o elige otro modelo.';
+  const head = status === 'failed'
+    ? `<strong>El modelo ${modelName(r)} no ha podido analizar el borrador.</strong> Este informe solo incluye las comprobaciones automáticas por reglas: la madurez se ha calculado sin IA y los puntos que requieren IA aparecen como «no evaluable».`
+    : `<strong>El modelo ${modelName(r)} solo completó ${r.llm_calls_ok} de ${r.llm_calls_total} bloques de revisión.</strong> Los puntos de los bloques que fallaron aparecen como «no evaluable».`;
+  return `<div class="banner bad llm-notice" role="alert">${head}
+    ${causes ? `<p>Causa:</p><ul>${causes}</ul>` : ''}<p>${advice}</p>
+    <details><summary>Detalle de cada bloque (${r.llm_errors.length})</summary><ul>${r.llm_errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></details></div>`;
+}
+
+// Marca en el historial para versiones cuyo modelo falló.
+function llmBadge(status) {
+  if (status === 'failed') return ' <span class="badge no_cumple" title="El modelo de IA no respondió: madurez calculada solo con reglas">IA no disponible</span>';
+  if (status === 'partial') return ' <span class="badge warning" title="Algunos bloques de la revisión con IA fallaron">IA incompleta</span>';
+  return '';
+}
+
 function renderSubmissionInfo(r) {
   return r.submitted_at ? `<p class="muted">Enviado al tutor el ${fmtDate(r.submitted_at)}.</p>` : `<p class="muted">El estudiante aún no ha enviado esta versión.</p>`;
 }
@@ -72,11 +107,12 @@ function renderSubmissionInfo(r) {
 function renderSubmitBox(r) {
   if (r.submitted_at) return `<div class="submit-box sent">✓ Enviado a tu tutor el ${fmtDate(r.submitted_at)}.</div>`;
   const threshold = r.submit_threshold;
+  // Solo cuenta la madurez total. Los imprescindibles abiertos se recuerdan, pero no bloquean.
   const pending = (r.blocking_items || []).filter(id => r.responses?.[id]?.status !== 'no_aplica');
-  const ready = r.maturity_score >= threshold && !pending.length;
+  const ready = r.maturity_score >= threshold;
   const reasons = [];
-  if (r.maturity_score < threshold) reasons.push(`La madurez debe ser al menos ${threshold}/100 (ahora ${r.maturity_score}).`);
-  if (pending.length) reasons.push(`Resuelve en una nueva versión, o justifica como «no aplica», los puntos imprescindibles: ${pending.map(esc).join(', ')}.`);
+  if (!ready) reasons.push(`La madurez total debe ser al menos ${threshold}/100 (ahora ${r.maturity_score}).`);
+  else if (pending.length) reasons.push(`Recomendado antes de enviar: revisa los puntos imprescindibles ${pending.map(id => esc(itemName(id))).join(', ')} (tu tutor los verá).`);
   return `<div class="submit-box ${ready ? 'ready' : ''}"><div><strong>${ready ? 'Este borrador puede enviarse a tu tutor.' : 'Antes de enviarlo a tu tutor:'}</strong>${reasons.length ? `<ul>${reasons.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}<p id="submit-status" class="muted" role="status"></p></div><button id="submit-button" ${ready ? '' : 'disabled'}>Enviar al tutor</button></div>`;
 }
 
@@ -117,12 +153,35 @@ function srcBadge(c) {
     ? `<span class="src ia" title="Generado por el modelo ${esc(c.model || '')}">IA${c.model ? ' · ' + esc(shortModel(c.model)) : ''}</span>`
     : '<span class="src regla" title="Comprobación automática con reglas deterministas">Regla</span>';
 }
-function renderProvenance(item) {
+// Texto de una evidencia con formato: listas separadas por «;» como viñetas y, si la IA
+// revisó por fragmentos («[introduccion] …»), un párrafo por fragmento.
+function formatEvidence(text, source) {
+  const value = String(text || '').trim();
+  if (!value) return '';
+  if (source === 'ia' && /^\[[^\]]+\]/.test(value)) {
+    const parts = value.split(/\s*(?=\[[^\]]+\]\s)/).filter(Boolean);
+    return `<ul>${parts.map(part => { const m = part.match(/^\[([^\]]+)\]\s*(.*)$/s); return m ? `<li><span class="muted">${esc(m[1])}:</span> ${esc(m[2])}</li>` : `<li>${esc(part)}</li>`; }).join('')}</ul>`;
+  }
+  const parts = value.replace(/\.$/, '').split(/;\s+/);
+  if (source === 'regla' && parts.length > 1) return `<ul>${parts.map(part => `<li>${esc(part.charAt(0).toUpperCase() + part.slice(1))}.</li>`).join('')}</ul>`;
+  return `<p>${esc(value)}</p>`;
+}
+
+// Evidencia de cada fuente en su propio bloque: quién lo dice, qué estado le da y por qué.
+function renderEvidence(item) {
   const p = item.provenance;
-  if (!p || !p.sources?.length) return '';
-  const parts = p.sources.map(s => `<span class="src ${s.source}">${s.source === 'regla' ? 'Reglas' : `IA${s.model ? ' · ' + esc(shortModel(s.model)) : ''}`}</span> <span class="badge ${esc(s.status)}">${STATUS_LABEL[s.status]}</span>`);
-  const decided = p.decided_by?.length ? ` → estado final decidido por ${p.decided_by.map(d => d === 'regla' ? 'las reglas' : 'la IA').join(' y ')}` : '';
-  return `<p class="source-line">Procedencia: ${parts.join(' · ')}${decided}</p>`;
+  if (!p || !p.sources?.length) return item.evidence ? `<p class="evidence">${esc(item.evidence)}</p>` : '';
+  const rows = p.sources.map(s => {
+    const label = s.source === 'regla' ? 'Reglas automáticas' : (s.model ? `IA · ${esc(shortModel(s.model))}` : 'IA');
+    const title = s.source === 'ia' && s.label ? ` title="${esc(s.label)}"` : '';
+    return `<div class="evidence-row ${esc(s.source)}">
+      <div class="evidence-head"><span class="src ${esc(s.source)}"${title}>${label}</span><span class="badge ${esc(s.status)}">${STATUS_LABEL[s.status] || esc(s.status)}</span></div>
+      <div class="evidence-text">${formatEvidence(s.evidence, s.source) || '<p class="muted">Sin observaciones.</p>'}</div>
+    </div>`;
+  }).join('');
+  const decided = p.sources.length > 1 && p.decided_by?.length
+    ? `<p class="evidence-decided">Estado final: <strong>${STATUS_LABEL[item.status]}</strong>, según ${p.decided_by.map(d => d === 'regla' ? 'las reglas' : 'la IA').join(' y ')} (se toma el resultado más desfavorable).</p>` : '';
+  return `<div class="evidence-list">${rows}${decided}</div>`;
 }
 
 function renderItem(item) {
@@ -130,7 +189,6 @@ function renderItem(item) {
   const comments = item.comments.map((c, index) => `<li class="comment">
       ${c.quote ? `<blockquote>${esc(c.quote)}</blockquote>` : ''}<p>${esc(c.feedback)}</p>
       <p class="meta">${srcBadge(c)}${c.location ? ` · ${esc(c.location)}` : ''}
-      ${c.verified === false ? ' · <span class="warn-text" title="El modelo citó un texto que no aparece en el borrador: puede ser una alucinación.">cita no localizada en el borrador</span>' : ''}
       ${c.anchor ? ` · <button class="link-button" data-goto="${esc(item.id)}:${index}">Ver en el borrador</button>` : ''}</p></li>`).join('');
   let respond = '';
   if (ROLE === 'student' && (OPEN.has(item.status) || item.status === 'manual')) {
@@ -146,8 +204,7 @@ function renderItem(item) {
   return `<article class="item ${esc(item.status)}" style="--cat:${catColor(item.category)}" id="item-${esc(item.id)}">
     <header><span class="badge ${esc(item.status)}">${STATUS_LABEL[item.status]}</span><h4><span class="item-id">${esc(item.id)}</span> ${esc(item.title)}</h4>
     ${item.must_fix ? '<span class="tag" title="Los tutores piden corregirlo siempre antes de enviar el borrador">Imprescindible</span>' : ''}<span class="cat-label">${esc(catLabel(item.category))}</span></header>
-    ${renderProvenance(item)}
-    ${item.evidence ? `<p class="evidence">${esc(item.evidence)}</p>` : ''}
+    ${renderEvidence(item)}
     ${comments ? `<ul class="comments">${comments}</ul>` : ''}
     <details class="guidance"><summary>Por qué importa y cómo revisarlo</summary><p>${esc(item.guidance)}</p></details>
     ${respond}
@@ -253,16 +310,29 @@ async function poll(id, openWhenDone) {
       return;
     }
     if (row) row.dataset.status = report.status;
+    const status = document.querySelector('#status');
     if (report.status === 'error') {
-      if (cell) cell.innerHTML = `<span class="badge no_cumple" title="${esc(report.error)}">Error</span>`;
-      if (openWhenDone) document.querySelector('#status').textContent = report.error;
+      if (cell) cell.innerHTML = `<span class="badge no_cumple">Error</span><br><small class="error-text">${esc(report.error)}</small>`;
+      if (openWhenDone && status) { status.textContent = report.error; status.className = 'status-error'; }
       return;
     }
-    if (cell) cell.innerHTML = `<span class="light ${esc(report.traffic_light)}"></span><strong>${report.maturity_score}/100</strong>`;
+    if (cell) cell.innerHTML = `<span class="light ${esc(report.traffic_light)}"></span><strong>${report.maturity_score}/100</strong>${llmBadge(report.llm_status)}`;
     const button = row?.querySelector('[data-report-id]'); if (button) button.disabled = false;
     const actions = row?.querySelector('.actions');
     if (ROLE === 'tutor' && actions && !actions.querySelector('.excel-link')) actions.querySelector('[data-delete-id]')?.insertAdjacentHTML('beforebegin', `<a class="file-link excel-link" href="/api/reports/${encodeURIComponent(id)}/results.xlsx" title="Resultado en Excel">Excel</a>`);
-    if (openWhenDone) { document.querySelector('#status').textContent = 'Informe generado.'; openReport(id); }
+    if (openWhenDone && status) {
+      const cause = report.llm_error_causes?.[0]?.message?.replace(/[.\s]+$/, '');  // sin punto final: va dentro de otra frase
+      if (report.llm_status === 'failed') {
+        status.textContent = `El modelo ${report.model_label || report.model} no ha funcionado${cause ? `: ${cause}` : ''}. El informe solo incluye las comprobaciones por reglas.`;
+        status.className = 'status-error';
+      } else if (report.llm_status === 'partial') {
+        status.textContent = `Informe generado, pero el modelo falló en ${report.llm_calls_total - report.llm_calls_ok} de ${report.llm_calls_total} bloques${cause ? ` (${cause})` : ''}.`;
+        status.className = 'status-warning';
+      } else {
+        status.textContent = 'Informe generado.'; status.className = '';
+      }
+      openReport(id);
+    }
   } catch (error) { setTimeout(() => poll(id, openWhenDone), 6000); }
 }
 
