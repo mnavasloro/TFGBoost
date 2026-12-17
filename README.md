@@ -89,10 +89,25 @@ Abre `http://127.0.0.1:8000`. Los datos se guardan en `data/` y `uploads/`, ambo
 
 ### Docker
 
+El proyecto completo se levanta con Docker Compose. Hay tres servicios:
+- `tfgboost`: la aplicación web.
+- `ollama`: el servidor de modelos locales.
+- `ollama-models`: una tarea que descarga los modelos la primera vez y termina.
+
 ```powershell
-Copy-Item .env.example .env   # TFGBOOST_OLLAMA_URL=http://host.docker.internal:11434
-docker compose up --build
+Copy-Item .env.example .env     # revisa modelos, claves y OLLAMA_PULL_MODELS
+docker compose up -d --build    # http://localhost:8000
+docker compose logs -f ollama-models   # progreso de la descarga de modelos (solo la primera vez)
 ```
+
+- **Solo la aplicación**, sin modelos locales (reglas, OpenRouter, Claude): `docker compose up -d tfgboost`.
+- **Datos:** la base de datos, los borradores, las trazas y los Excel se guardan en `./data` y `./uploads` del anfitrión, así que sobreviven a reconstrucciones. Los modelos de Ollama van en el volumen `ollama-models`.
+- **Configuración:** se lee de `.env`. Dentro de Docker, la aplicación se conecta a Ollama por el nombre del servicio (`http://ollama:11434`), sea cual sea `TFGBOOST_OLLAMA_URL`. Para usar un Ollama ya instalado en el anfitrión, define `TFGBOOST_OLLAMA_URL_DOCKER=http://host.docker.internal:11434` y arranca solo `tfgboost`.
+- **Memoria:** con modelos locales, Docker Desktop necesita memoria suficiente; Qwen3 8B requiere unos 6 GB libres. Se ajusta en *Settings → Resources*. Con GPU NVIDIA, descomenta el bloque `deploy` del servicio `ollama`.
+- **Pruebas dentro de la imagen:** `docker build --target test .`.
+- **Puertos:** la aplicación usa `TFGBOOST_PORT` (8000). Ollama queda accesible solo desde el anfitrión en `OLLAMA_PORT` (11435, para no chocar con un Ollama local).
+- **Linux:** la aplicación corre como usuario sin privilegios con uid 1000. Si `./data` y `./uploads` pertenecen a otro usuario, construye con `--build-arg APP_UID=$(id -u)`.
+- **Producción:** pon un proxy inverso con HTTPS delante; la aplicación ya respeta las cabeceras `X-Forwarded-*`.
 
 ## Pruebas
 

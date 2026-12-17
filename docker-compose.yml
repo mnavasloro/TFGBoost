@@ -1,9 +1,65 @@
+# TFGBoost completo: aplicación web + Ollama (modelos locales).
+#
+#   docker compose up -d --build        # todo (la primera vez descarga los modelos)
+#   docker compose up -d tfgboost       # solo la aplicación (reglas, OpenRouter, Claude)
+#
+# La configuración se lee de .env (copia .env.example). Los datos viven en ./data y
+# ./uploads del anfitrión; los modelos de Ollama, en el volumen «ollama-models».
+
 services:
   tfgboost:
-    build: .
+    build:
+      context: .
+      target: runtime
+    image: tfgboost:latest
+    restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${TFGBOOST_PORT:-8000}:8000"
     env_file: .env
+    environment:
+      # Dentro de Docker, rutas fijas y Ollama por el nombre del servicio (prevalecen sobre .env).
+      TFGBOOST_DATA_DIR: /app/data
+      TFGBOOST_UPLOAD_DIR: /app/uploads
+      TFGBOOST_OLLAMA_URL: ${TFGBOOST_OLLAMA_URL_DOCKER:-http://ollama:11434}
     volumes:
-      - ./data:/app/data
-      - ./uploads:/app/uploads
+      - ${TFGBOOST_DATA_PATH:-./data}:/app/data
+      - ${TFGBOOST_UPLOADS_PATH:-./uploads}:/app/uploads
+
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.18.0}
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: 15m
+    # Accesible solo desde el anfitrión (http://localhost:11435), para probarlo o descargar modelos a mano.
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11435}:11434"  # 11435: no choca con un Ollama instalado en el anfitrión
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    # Con GPU NVIDIA (y nvidia-container-toolkit), descomenta:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  # Tarea única: descarga los modelos de OLLAMA_PULL_MODELS y termina.
+  ollama-models:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.18.0}
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_PULL_MODELS: ${OLLAMA_PULL_MODELS:-qwen3:8b}
+    entrypoint: ["/bin/sh", "-c", "for m in $$OLLAMA_PULL_MODELS; do echo \"Descargando $$m\"; ollama pull \"$$m\" || exit 1; done"]
+    restart: "no"
+
+volumes:
+  ollama-models:
